@@ -1,0 +1,482 @@
+{
+  "name": "BI_02_Brand_Intelligence_Analysis",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "f97241b7-be30-4607-942f-eb2bf52bd41f",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8e069e6d-e258-411f-a375-7a75ac94d2ca",
+              "name": "question",
+              "value": "赫莲娜在2026年6月主要做了哪些营销动作？",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "613d0cb0-3fcb-41c5-8793-99cb47a04b7b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "model": "deepseek-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        352,
+        208
+      ],
+      "id": "b7e8c077-bf97-4eed-8fca-71fdbac73d84",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "EinqglsTdiX8PAiS",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"brand\": {\n      \"type\": [\"string\", \"null\"],\n      \"enum\": [\"Clarins\", \"HR\", null]\n    },\n    \"product_name\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"start_date\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"end_date\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"time_dimension\": {\n      \"type\": \"string\",\n      \"enum\": [\"publish_time\", \"activity_period\"]\n    },\n    \"analysis_type\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"brand\",\n    \"product_name\",\n    \"start_date\",\n    \"end_date\",\n    \"time_dimension\",\n    \"analysis_type\"\n  ],\n  \"additionalProperties\": false\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        560,
+        208
+      ],
+      "id": "61c80ef6-956e-4000-810a-7e15814a0409",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n你是一个品牌营销情报数据库查询助手。\n\n请根据用户的问题，提取数据库查询条件。\n\n用户问题：\n{{ $json.question }}\n\n请提取以下字段：\n\n1. brand：品牌，只能是 Clarins 或 HR。\n2. product_name：涉及的产品名称。如果没有明确产品，返回 null。\n3. start_date：查询开始日期，格式 YYYY-MM-DD。\n4. end_date：查询结束日期，格式 YYYY-MM-DD。\n5. time_dimension：时间维度，只能是 publish_time 或 activity_period。\n判断规则：\n- 用户询问某个品牌在某段时间发布了什么内容、做了哪些营销动作、进行了哪些营销传播，默认使用 publish_time。\n- 只有用户明确询问某段时间举办、开展、持续了哪些活动，或询问活动实际发生时间，才使用 activity_period。\n- 如果无法判断，默认使用 publish_time。\n6. analysis_type：分析意图，简要描述用户希望分析的内容。\n\n注意：\n- 不要自行编造用户没有提供的信息。\n- 品牌名称统一使用英文标准名称。\n- 如果时间不明确，日期返回 null。\n- 只输出结构化结果，不要解释。\n",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        416,
+        0
+      ],
+      "id": "130dfde7-4903-448e-aee9-02e3371284ea",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "brand_posts"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        768,
+        0
+      ],
+      "id": "501637f2-ccae-459b-b65c-0cafbe7209b3",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "483imRulDiOIOhBz",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n你是一名专业的品牌营销情报分析师。\n\n请根据用户提出的问题，以及数据库筛选出的品牌官方情报记录，完成营销分析。\n\n【用户问题】\n{{ $('Edit Fields').first().json.question }}\n\n【数据库记录】\n{{ JSON.stringify($json.records, null, 2) }}\n\n请按照以下结构分析：\n\n一、营销动作概览\n总结品牌在目标时间范围内主要开展了哪些营销动作。\n\n二、重点产品与推广方向\n分析重点涉及的产品、产品系列及其传播方向。\n\n三、营销策略分析\n结合记录内容，分析品牌可能希望实现的营销目标，例如新品推广、产品种草、品牌形象建设、节日营销等。\n\n四、观察与发现\n总结值得关注的营销特点、内容方向或潜在趋势。\n\n【分析要求】\n1. 只依据提供的数据库记录，不得编造活动、产品或营销数据。\n2. 区分客观事实与分析推测。\n3. 对营销目的使用“可能”“推测”等措辞，不得当作品牌官方确认的事实。\n4. 如果记录不足以支持某项分析，请明确说明。\n5. 如果只有少量记录，不要夸大趋势或代表性。\n6. 使用清晰的小标题和简洁的中文表达。\n\n【证据引用要求】\n1. 对每项具体营销动作，尽可能引用支持该结论的数据库记录。\n2. 引用格式为：[证据1]。\n3. 证据编号使用数据库输入中的 evidence_id。\n4. 不得编造链接或证据编号。\n5. 如果某项分析没有直接证据支持，应明确标注为推测。\n6. 同一条记录可以支持多个相关结论。\n\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1424,
+        -208
+      ],
+      "id": "b3d3b345-7c6c-4292-b788-f35b31d0602e",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "model": "deepseek-flash",
+        "options": {
+          "temperature": 0.4
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        1456,
+        -48
+      ],
+      "id": "56cd2ec5-a6c1-4c33-b44b-344f0aba34fc",
+      "name": "DeepSeek Chat Model1",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "EinqglsTdiX8PAiS",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "31b279cc-bf46-4b93-b48f-e2d981b15306",
+              "leftValue": "={{ $json.has_records }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1184,
+        0
+      ],
+      "id": "2228fb3b-700f-422d-a9eb-c3bb6ce23c1b",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "43108579-ca73-4fe8-999d-223220729905",
+              "name": "status",
+              "value": "success",
+              "type": "string"
+            },
+            {
+              "id": "8c0bd3bb-1ac7-41e6-a9d3-6fe09739293f",
+              "name": "question",
+              "value": "={{ $('Edit Fields').first().json.question }}",
+              "type": "string"
+            },
+            {
+              "id": "c2e50112-48a5-43ac-afbc-42256639cd01",
+              "name": "brand",
+              "value": "={{ $('Basic LLM Chain').first().json.output.brand }}",
+              "type": "string"
+            },
+            {
+              "id": "e338ba5c-2109-4e4e-bf9b-b4ff844f7b10",
+              "name": "product_name",
+              "value": "={{ $('Basic LLM Chain').first().json.output.product_name \n\n '' }}",
+              "type": "string"
+            },
+            {
+              "id": "17580aa2-4f9b-4f3d-820e-1bfb222b1969",
+              "name": "start_date",
+              "value": "={{ $('Basic LLM Chain').first().json.output.start_date }}",
+              "type": "string"
+            },
+            {
+              "id": "0911c0cf-6431-4e9e-bdd3-f9aac03bb708",
+              "name": "end_date",
+              "value": "={{ $('Basic LLM Chain').first().json.output.end_date }}",
+              "type": "string"
+            },
+            {
+              "id": "4e80fda9-2a52-4874-9b47-0fc886cbb03c",
+              "name": "time_dimension",
+              "value": "={{ $('Basic LLM Chain').first().json.output.time_dimension }}",
+              "type": "string"
+            },
+            {
+              "id": "a92249f3-bde2-4337-ab4a-23c74a946c5d",
+              "name": "matched_records",
+              "value": "={{ $('Code').first().json.matched_records }}",
+              "type": "number"
+            },
+            {
+              "id": "96c86fa3-425f-425b-8115-265863fe3ee1",
+              "name": "answer",
+              "value": "={{ $json.text }}",
+              "type": "string"
+            },
+            {
+              "id": "6c32a841-ea73-4f5f-b45a-55a9cd35e605",
+              "name": "evidence_list",
+              "value": "={{ $('Code').first().json.evidence_list }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1776,
+        -208
+      ],
+      "id": "1177859b-8c3d-4579-87de-ae7305a38146",
+      "name": "Format_Success_Output"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst records = $input.all().map(item => item.json);\n\n// 获取 AI 提取的查询条件\nconst query = $('Basic LLM Chain').first().json.output;\n\nconst {\n  brand,\n  product_name,\n  start_date,\n  end_date,\n  time_dimension\n} = query;\n\nfunction isWithinPublishTime(record) {\n  if (!record.publish_time) return false;\n\n  const date = record.publish_time.slice(0, 10);\n\n  return date >= start_date && date <= end_date;\n}\n\nfunction isWithinActivityPeriod(record) {\n  if (!record.period_start) return false;\n\n  const activityStart = record.period_start;\n  const activityEnd = record.period_end || record.period_start;\n\n  return activityStart <= end_date && activityEnd >= start_date;\n}\n\nconst filtered = records.filter(record => {\n  if (record.brand !== brand) return false;\n\n  if (product_name && record.product_name !== product_name) {\n    return false;\n  }\n\n  if (time_dimension === 'publish_time') {\n    return isWithinPublishTime(record);\n  }\n\n  if (time_dimension === 'activity_period') {\n    return isWithinActivityPeriod(record);\n  }\n\n  return false;\n});\n\n\nif (filtered.length > 0) {\n  // 精简每条记录，只保留分析需要的字段\n  const recordsForAnalysis = filtered.map((record, index) => ({\n    evidence_id: index + 1,\n    content_title: record.content_title,\n    content_text: record.content_text,\n    content_url: record.content_url,\n    platform: record.platform,\n    publish_time: record.publish_time,\n    product_name: record.product_name,\n    series_name: record.series_name,\n    action_category: record.action_category,\n    campaign_name: record.campaign_name,\n    manual_note: record.manual_note,\n    period_start: record.period_start,\n    period_end: record.period_end\n  }));\n\n  // 独立整理证据索引\n  const evidenceList = recordsForAnalysis.map(record => ({\n    evidence_id: record.evidence_id,\n    content_title: record.content_title,\n    content_url: record.content_url,\n    platform: record.platform,\n    publish_time: record.publish_time\n  }));\n\n  // 所有记录合并为一个 item\n  return [{\n    json: {\n      has_records: true,\n      matched_records: recordsForAnalysis.length,\n      brand,\n      start_date,\n      end_date,\n      time_dimension,\n      records: recordsForAnalysis,\n      evidence_list: evidenceList\n    }\n  }];\n}\n\n// 无匹配记录\nreturn [{\n  json: {\n    has_records: false,\n    matched_records: 0,\n    brand,\n    start_date,\n    end_date,\n    time_dimension,\n    records: [],\n    evidence_list: []\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        0
+      ],
+      "id": "fdc16c75-4a68-43ea-9352-dd4e558fec24",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "107723c6-5ff8-456d-b8b9-485c3ca8d96e",
+              "name": "status",
+              "value": "no_data",
+              "type": "string"
+            },
+            {
+              "id": "be7753db-8bfc-4bc8-a5b6-e96adaf4fa1e",
+              "name": "question",
+              "value": "={{ $('Edit Fields').first().json.question }}",
+              "type": "string"
+            },
+            {
+              "id": "ea38ac3e-c688-421f-ae70-bdb8804105e5",
+              "name": "brand",
+              "value": "={{ $('Basic LLM Chain').first().json.output.brand }}",
+              "type": "string"
+            },
+            {
+              "id": "6145f6a3-b8e1-4438-b537-66700fa287da",
+              "name": "product_name",
+              "value": "={{ $('Basic LLM Chain').first().json.output.product_name \n\n '' }}",
+              "type": "string"
+            },
+            {
+              "id": "6be3430e-c15a-4ee5-aa9f-4d84960d31e9",
+              "name": "start_date",
+              "value": "={{ $('Basic LLM Chain').first().json.output.start_date }}",
+              "type": "string"
+            },
+            {
+              "id": "553972c0-290f-482e-884c-584857edf159",
+              "name": "end_date",
+              "value": "={{ $('Basic LLM Chain').first().json.output.end_date }}",
+              "type": "string"
+            },
+            {
+              "id": "fca0c22e-0b24-400b-b691-1440d70bde3f",
+              "name": "time_dimension",
+              "value": "={{ $('Basic LLM Chain').first().json.output.time_dimension }}",
+              "type": "string"
+            },
+            {
+              "id": "8d846759-0c04-4b1e-bdb4-c29855b46d55",
+              "name": "matched_records",
+              "value": 0,
+              "type": "number"
+            },
+            {
+              "id": "0f7d3af9-a6b2-4ff8-8c90-7b2bbf9f37f2",
+              "name": "answer",
+              "value": " 当前数据库暂无符合条件的品牌情报记录。  请检查查询的品牌、产品或时间范围，或者先补充相关品牌官方账号情报，再重新分析。",
+              "type": "string"
+            },
+            {
+              "id": "dbbcd754-700f-4e2b-bd6f-b3335aa72c26",
+              "name": "evidence_list",
+              "value": "={{ [] }}",
+              "type": "array"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1440,
+        160
+      ],
+      "id": "2b3c6101-a31b-413b-9922-148e131ab942",
+      "name": "Format_NoData_Output"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format_NoData_Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Format_Success_Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "dc3f931f-efd7-4241-bee8-bc903ba48f5e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad584f9a6c7071e716dcf2ebbb87cc213235829a7913bc2005f468e72778e7c3"
+  },
+  "id": "fag1qkzS2xsIoomg",
+  "tags": []
+}

@@ -1,0 +1,137 @@
+{
+  "name": "BI_01_Test_Supabase_Connection",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "36085e50-c667-460e-9106-7017fd4fef7e",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "brand_posts",
+        "limit": 10
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "a63eb963-6aec-4d85-8cf4-782b03a71b43",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "483imRulDiOIOhBz",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn $input.all().map(item => {\n  const rawTags = item.json.tags || '';\n\n  const tagsArray = rawTags\n    .match(/#[^#]+/g)\n    ?.map(tag => tag.slice(1).trim())\n    .filter(Boolean) || [];\n\n  return {\n    json: {\n      ...item.json,\n      tags_array: tagsArray\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "7bda51f8-10ec-4840-a2f7-f86438c9d6e7",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "tableId": "brand_posts",
+        "matchType": "allFilters",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $json.id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "tags_array",
+              "fieldValue": "={{ $json.tags_array }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        624,
+        0
+      ],
+      "id": "9283328f-1f78-42ab-9b50-3dee344824ef",
+      "name": "Update a row",
+      "credentials": {
+        "supabaseApi": {
+          "id": "483imRulDiOIOhBz",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Update a row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2b0a9715-62fe-4986-801b-c08a52046dbb",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad584f9a6c7071e716dcf2ebbb87cc213235829a7913bc2005f468e72778e7c3"
+  },
+  "id": "amhnED0tEHNsiK4Q",
+  "tags": []
+}

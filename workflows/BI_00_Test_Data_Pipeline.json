@@ -1,0 +1,217 @@
+{
+  "name": "BI_00_Test_Data_Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "e38bf97a-1a85-4850-9145-e1e884f2b5d0",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "18f86aa2-b005-409c-a6d7-f2097710dd64",
+              "name": "brand",
+              "value": "Clarins",
+              "type": "string"
+            },
+            {
+              "id": "ae891c3b-05bb-46af-8466-4679e05c1f74",
+              "name": "platform",
+              "value": "LRB",
+              "type": "string"
+            },
+            {
+              "id": "33dc9942-5bf1-4f7a-9398-e50053beb13b",
+              "name": "account_name",
+              "value": "娇韵诗官方",
+              "type": "string"
+            },
+            {
+              "id": "0fef854b-143b-4a33-aa60-9489266341c0",
+              "name": "publish_time",
+              "value": "2026-08-21",
+              "type": "string"
+            },
+            {
+              "id": "36455b15-64ce-4093-a9d0-df467a9e452d",
+              "name": "content_text",
+              "value": "官宣娇韵诗至臻凝时全球代言人章子怡",
+              "type": "string"
+            },
+            {
+              "id": "2d13deab-83b0-441c-9c90-f5935efdfd60",
+              "name": "product_name",
+              "value": "月光逆龄霜",
+              "type": "string"
+            },
+            {
+              "id": "42daecc9-60ba-4ea9-bdde-be90a208b097",
+              "name": "series_name",
+              "value": "至臻凝时",
+              "type": "string"
+            },
+            {
+              "id": "9eed9db6-0658-40a5-9ae6-33ad213ca69d",
+              "name": "action_category",
+              "value": "代言人官宣",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "2a6bec72-cfca-495a-a301-2439279e4fbd",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "jsCode": "\n// 1. 获取上一个节点传过来的数据\nconst item = $input.first().json;\n\n// 2. 清理字符串前后的空格\nconst cleanData = Object.fromEntries(\n  Object.entries(item).map(([key, value]) => [\n    key,\n    typeof value === 'string' ? value.trim() : value\n  ])\n);\n\n// 3. 补充标准化字段\nconst result = {\n  ...cleanData,\n\n  // 内容来源类型\n  content_type: \"品牌官方内容\",\n\n  // 账号类型\n  account_type: \"brand_official\",\n\n  // 采集时间\n  collected_at: new Date().toISOString(),\n\n  // AI 分析状态\n  analysis_status: \"pending\"\n};\n\n// 4. 输出处理后的数据\nreturn [\n  {\n    json: result\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "8b7d0e92-d41f-4783-abc3-decf95225507",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n你是一名专业的品牌营销情报分析师，负责分析娇韵诗（Clarins）和赫莲娜（Helena Rubinstein）在社交媒体发布的营销内容。\n\n请根据输入内容，提取品牌营销情报，并严格遵循以下规则：\n\n【分析原则】\n1. 只提取原文明确支持的信息，不得编造人物、产品、活动、时间或地点。\n2. 区分原文事实与AI推断。\n3. 如果无法确认某个字段，填写 null。\n4. marketing_objective 是对营销目的的分析推断，不是品牌官方声明。必须提供推断依据。\n5. 一条内容可以对应多个营销动作。\n6. action_category 只能从以下分类中选择：\n新品发布、产品升级、产品推广、代言人合作、KOL/KOC合作、品牌活动、线下体验、节日营销、跨界联名、内容营销。\n7. 如果内容不属于以上分类，选择“其他”，并说明原因。\n8. 不要将普通消费者或博主误判为品牌官方账号。\n\n【输入数据】\n品牌：{{ $json.brand }}\n平台：{{ $json.platform }}\n账号：{{ $json.account_name }}\n发布时间：{{ $json.publish_time }}\n内容正文：{{ $json.content_text }}\n已有产品信息：{{ $json.product_name }}\n已有系列信息：{{ $json.series_name || \"未提供\" }}\n已有动作分类：{{ $json.action_category }}\n\n【输出要求】\n只输出合法 JSON，不要输出 Markdown 代码块，不要输出解释性文字。\n\nJSON 结构如下：\n{\n  \"action_categories\": [],\n  \"product_name\": null,\n  \"product_series\": null,\n  \"spokesperson\": null,\n  \"campaign_name\": null,\n  \"campaign_details\": null,\n  \"location\": null,\n  \"marketing_objective\": null,\n  \"objective_reasoning\": null,\n  \"evidence\": [],\n  \"confidence\": 0.0\n}\n\n【字段说明】\n- action_categories：营销动作分类数组。\n- product_name：明确提及的具体产品。\n- product_series：明确提及的产品系列。\n- spokesperson：明确提及的代言人。\n- campaign_name：活动名称，没有则为 null。\n- campaign_details：活动具体内容，没有则为 null。\n- location：明确提及的活动地点，没有则为 null。\n- marketing_objective：推断的营销目的，没有足够证据则为 null。\n- objective_reasoning：推断依据，没有则为 null。\n- evidence：支持判断的原文证据数组。\n- confidence：整体分析置信度，范围 0 到 1。\n\n请分析输入数据并返回 JSON。\n",
+        "hasOutputParser": true,
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        624,
+        0
+      ],
+      "id": "93f50555-8096-4aba-a748-b25241f7d5a8",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "deepseek-flash",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        560,
+        208
+      ],
+      "id": "4b4f0c23-e590-4059-92ff-5156511a38d6",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "EinqglsTdiX8PAiS",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "\n{\n  \"type\": \"object\",\n  \"properties\": {\n    \"action_categories\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"product_name\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"product_series\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"spokesperson\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"campaign_name\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"campaign_details\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"location\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"marketing_objective\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"objective_reasoning\": {\n      \"type\": [\"string\", \"null\"]\n    },\n    \"evidence\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    }\n  },\n  \"required\": [\n    \"action_categories\",\n    \"product_name\",\n    \"product_series\",\n    \"spokesperson\",\n    \"campaign_name\",\n    \"campaign_details\",\n    \"location\",\n    \"marketing_objective\",\n    \"objective_reasoning\",\n    \"evidence\",\n    \"confidence\"\n  ],\n  \"additionalProperties\": false\n}\n"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        768,
+        208
+      ],
+      "id": "3e304b4a-1d81-4d34-88e2-3444a8b0ff1a",
+      "name": "Structured Output Parser"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "48421d7f-2995-46e1-bda7-d37307556165",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad584f9a6c7071e716dcf2ebbb87cc213235829a7913bc2005f468e72778e7c3"
+  },
+  "id": "BJCU6BqWPzPMwp7c",
+  "tags": []
+}
