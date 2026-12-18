@@ -1,0 +1,68 @@
+{
+  "name": "BI_04_Error_Notification",
+  "nodes": [
+    {
+      "parameters": {
+        "fromEmail": "335420908@qq.com",
+        "toEmail": "335420908@qq.com",
+        "subject": "【Brand Intelligence】工作流执行失败通知",
+        "emailFormat": "text",
+        "text": "=Brand Intelligence 工作流发生错误！\n\n工作流名称：\n{{ $json.workflow.name }}\n\n失败节点：\n{{ $json.execution.lastNodeExecuted || '触发器阶段' }}\n\n错误原因：\n{{ $json.execution.error.message || $json.trigger.error.message || '未提供错误信息' }}\n\n执行 ID：\n{{ $json.execution.id || '无' }}\n\n执行记录：\n{{ $json.execution.url || '暂无执行链接' }}\n\n请登录 n8n 查看详细执行记录并排查问题。",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "2b1f20e7-ffdb-45b3-902f-150ea6412d3f",
+      "name": "Send an Email",
+      "webhookId": "8e4905c2-55d9-49e1-b50f-4d329bf0897f",
+      "credentials": {
+        "smtp": {
+          "id": "bXrwkGUTMvlCeSsG",
+          "name": "QQ_Email_SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        16,
+        0
+      ],
+      "id": "925fecea-42a3-47f4-af84-b15c78a5b256",
+      "name": "Error Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Send an Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "e63e4203-feee-454e-9c43-f410e143091e",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad584f9a6c7071e716dcf2ebbb87cc213235829a7913bc2005f468e72778e7c3"
+  },
+  "id": "enksalAcHoXnOID5",
+  "tags": []
+}

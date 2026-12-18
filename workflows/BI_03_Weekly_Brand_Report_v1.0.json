@@ -1,0 +1,355 @@
+{
+  "name": "BI_03_Weekly_Brand_Report",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                3
+              ],
+              "triggerAtHour": 10
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "84dcc891-1c7a-47e0-a806-90ec0d98074a",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "tableId": "brand_posts"
+      },
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "415afe95-db53-494f-85a5-9b27e86ffd18",
+      "name": "Get many rows",
+      "credentials": {
+        "supabaseApi": {
+          "id": "483imRulDiOIOhBz",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst now = new Date();\n\n// 获取今天是星期几（周日为 0）\nconst day = now.getDay();\n\n// 计算本周一\nconst thisMonday = new Date(now);\nthisMonday.setDate(now.getDate() - (day === 0 ? 6 : day - 1));\n\n// 计算上周一\nconst lastMonday = new Date(thisMonday);\nlastMonday.setDate(thisMonday.getDate() - 7);\n\n// 计算上周日\nconst lastSunday = new Date(thisMonday);\nlastSunday.setDate(thisMonday.getDate() - 1);\n\n// 格式化日期为 YYYY-MM-DD\nfunction formatDate(date) {\n  return date.toLocaleDateString('en-CA', {\n    timeZone: 'Asia/Shanghai'\n  });\n}\n\nreturn [{\n  json: {\n    start_date: formatDate(lastMonday),\n    end_date: formatDate(lastSunday),\n    report_type: 'weekly',\n    timezone: 'Asia/Shanghai'\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "6eaf3e3c-d5cc-4a7c-b82b-119eef72f7bf",
+      "name": "Code"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst input = $input.all();\n\n// 获取日期范围\nconst dateRange = $('Code').first().json;\nconst startDate = dateRange.start_date;\nconst endDate = dateRange.end_date;\n\n// 品牌分组\nconst brands = {\n  Clarins: [],\n  HR: []\n};\n\nfor (const item of input) {\n  const record = item.json;\n\n  const publishDate = record.publish_time\n    ? String(record.publish_time).slice(0, 10)\n    : '';\n\n  // 筛选上周发布的记录\n  if (\n    publishDate >= startDate &&\n    publishDate <= endDate\n  ) {\n    if (record.brand === 'Clarins') {\n      brands.Clarins.push(record);\n    } else if (\n      record.brand === 'HR' ||\n      record.brand === 'Helena Rubinstein'\n    ) {\n      brands.HR.push(record);\n    }\n  }\n}\n\n// 分别输出两个品牌\nreturn [\n  {\n    json: {\n      brand: 'Clarins',\n      brand_name: '娇韵诗',\n      start_date: startDate,\n      end_date: endDate,\n      matched_records: brands.Clarins.length,\n      records: brands.Clarins\n    }\n  },\n  {\n    json: {\n      brand: 'HR',\n      brand_name: '赫莲娜',\n      start_date: startDate,\n      end_date: endDate,\n      matched_records: brands.HR.length,\n      records: brands.HR\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "50062ccb-70ef-4c6f-b76f-08f4aad5a7ab",
+      "name": "Code_groupe by brand"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst input = $input.all();\n\n// AI 分析需要保留的字段\nconst allowedFields = [\n  'content_title',\n  'content_text',\n  'content_url',\n  'platform',\n  'publish_time',\n  'product_name',\n  'series_name',\n  'action_category',\n  'campaign_name',\n  'manual_note',\n  'period_start',\n  'period_end',\n  'tags',\n  'tags_array'\n];\n\n// 只保留有记录的品牌\nconst tasks = input\n  .filter(item => item.json.matched_records > 0)\n  .map(item => {\n    const records = item.json.records.map(record => {\n      const cleanRecord = {};\n\n      for (const field of allowedFields) {\n        if (record[field] !== undefined) {\n          cleanRecord[field] = record[field];\n        }\n      }\n\n      return cleanRecord;\n    });\n\n    return {\n      json: {\n        status: 'ready',\n        brand: item.json.brand,\n        brand_name: item.json.brand_name,\n        start_date: item.json.start_date,\n        end_date: item.json.end_date,\n        matched_records: item.json.matched_records,\n        records\n      }\n    };\n  });\n\n// 两个品牌都没有记录时\nif (tasks.length === 0) {\n  return [{\n    json: {\n      status: 'no_data',\n      message: '上周没有符合条件的品牌情报记录。',\n      matched_records: 0,\n      start_date: input[0]?.json.start_date || null,\n      end_date: input[0]?.json.end_date || null\n    }\n  }];\n}\n\nreturn tasks;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        832,
+        0
+      ],
+      "id": "d1257e44-f9d9-4734-b0fe-c3a206fb4cb2",
+      "name": "Code_gen task"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=\n你是一名专业的护肤品牌营销情报分析师。\n\n请根据提供的品牌官方情报记录，生成一份品牌每周营销情报报告。\n\n【报告基本信息】\n品牌：{{ $json.brand_name }}\n统计周期：{{ $json.start_date }} 至 {{ $json.end_date }}\n本周情报记录数：{{ $json.matched_records }}\n\n【原始情报记录】\n{{ JSON.stringify($json.records, null, 2) }}\n\n【分析要求】\n\n1. 必须综合分析本周所有记录，不要逐条简单复述。\n2. 将相似的营销动作进行归类，避免重复描述。\n3. 重点关注品牌、产品系列、具体产品、营销活动和传播方式之间的关联。\n4. 区分不同平台的内容特点，例如小红书、抖音和微博。\n5. 对品牌营销目的、策略和未来趋势的分析属于推断，不得写成品牌官方确认的事实。\n6. 所有事实必须能够在输入记录中找到依据，不得编造活动效果、销售数据、用户反馈。\n7. 如果某个分析维度缺少足够信，不要强行推断，简单说明即可。\n8. 不需要输出完整的内容 URL，也不需要重复展示全部原始记录。\n9. 分析时注意不同产品、系列和活动之间的区别，不要混淆。\n\n【报告输出格式】\n\n# {{ $json.brand_name }} 品牌周度营销情报报告\n\n统计周期：{{ $json.start_date }} 至 {{ $json.end_date }}\n\n## 一、本周品牌营销动作概览\n总结本周品牌主要营销动作，归纳核心营销方向及特点。\n\n## 二、各系列与产品动态\n梳理本周涉及的产品和系列，分析重点推广产品、产品卖点及产品推广方向。\n\n## 三、主要营销活动及传播特点\n总结重点活动的主题、形式、参与方式，以及不同平台的传播内容和特点。\n\n## 四、品牌策略观察与潜在趋势\n结合本周情报，观察品牌近期营销重点、产品布局和传播策略，并提出合理的趋势判断。\n明确区分已观察到的事实与分析推断。\n\n请使用中文，表达专业、客观、简洁，避免空泛的营销套话。\n",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1280,
+        -144
+      ],
+      "id": "41170350-010c-49f4-bc4b-7ed757325287",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "model": "deepseek-flash",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatDeepSeek",
+      "typeVersion": 1,
+      "position": [
+        1344,
+        16
+      ],
+      "id": "528701b8-8477-438b-845a-ec1391101809",
+      "name": "DeepSeek Chat Model",
+      "credentials": {
+        "deepSeekApi": {
+          "id": "EinqglsTdiX8PAiS",
+          "name": "DeepSeek account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "b7aad105-9c84-4fac-9be6-3a4d6bddbac0",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ready",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "2c2c9496-2566-424b-873b-41be9a67f9e9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst reports = items.map(item => item.json.text);\n\nconst dateRange = $('Code').first().json;\n\nconst fullReport = [\n  '# 品牌周度营销情报报告',\n  '',\n  `统计周期：${dateRange.start_date} 至 ${dateRange.end_date}`,\n  '',\n  ...reports\n].join('\\n\\n---\\n\\n');\n\nreturn [{\n  json: {\n    status: 'success',\n    start_date: dateRange.start_date,\n    end_date: dateRange.end_date,\n    report_count: reports.length,\n    report: fullReport\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1632,
+        -144
+      ],
+      "id": "2ac21ab6-cfcc-42c0-afe8-3113b5f32fab",
+      "name": "Code_com report"
+    },
+    {
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "report",
+        "options": {
+          "fileName": "=Brand_Report_{{ $json.start_date }}_to_{{ $json.end_date }}.md"
+        }
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1840,
+        -144
+      ],
+      "id": "c2ad385b-240f-47ca-a55f-e7eb6ce4c2ff",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bnwrqhzrufkarmokbpar.supabase.co/storage/v1/object/brand-reports/Brand_Report_{{ $('Code_com report').first().json.start_date }}_to_{{ $('Code_com report').first().json.end_date }}.md",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "text/markdown"
+            },
+            {
+              "name": "x-upsert",
+              "value": "false"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2048,
+        -144
+      ],
+      "id": "97ec91aa-3baa-4c9a-8fcb-b4a32a9c87f2",
+      "name": "HTTP Request",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "V5ea7CynyiC6itfx",
+          "name": "Supabase Storage API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many rows": {
+      "main": [
+        [
+          {
+            "node": "Code_groupe by brand",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Get many rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code_groupe by brand": {
+      "main": [
+        [
+          {
+            "node": "Code_gen task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code_gen task": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code_com report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code_com report": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Shanghai",
+    "callerPolicy": "workflowsFromSameOwner",
+    "saveDataErrorExecution": "all",
+    "errorWorkflow": "enksalAcHoXnOID5"
+  },
+  "versionId": "47fc58bf-12b6-4974-8551-3f5c5638a3c7",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ad584f9a6c7071e716dcf2ebbb87cc213235829a7913bc2005f468e72778e7c3"
+  },
+  "id": "J7bxUuYVG7Nt1uWS",
+  "tags": []
+}
